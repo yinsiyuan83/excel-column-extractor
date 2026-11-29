@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel 列提取工具</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+  /* ========== 基础 ========== */
+  :root{
+    --paper:#EDF0F3;
+    --card:#FBFCFC;
+    --ink:#1B232E;
+    --ink-2:#4A5561;
+    --ink-3:#7A8490;
+    --rule:#C9D2DA;
+    --line:#DFE5EA;
+    --hl:#F6C945;
+    --hl-soft:rgba(246,201,69,.20);
+    --hl-line:rgba(214,162,20,.55);
+    --ok:#1D7A4E;
+    --bad:#C0452C;
+    --shadow:0 1px 2px rgba(27,35,46,.06), 0 8px 24px rgba(27,35,46,.06);
+    --radius:10px;
+    --serif:"Noto Serif SC","Songti SC","SimSun",serif;
+    --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    --mono:ui-monospace,"Cascadia Code",Consolas,"SF Mono",Menlo,monospace;
+  }
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    margin:0;
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.6;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(rgba(27,35,46,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(27,35,46,.035) 1px, transparent 1px);
+    background-size:28px 28px;
+  }
+  a{ color:inherit; }
+  .wrap{ max-width:960px; margin:0 auto; padding:0 20px; }
+
+  /* ========== 顶栏 / Hero ========== */
+  header.hero{ border-bottom:1px solid var(--rule); background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0)); }
+  .hero-inner{ display:grid; grid-template-columns:1.2fr .8fr; gap:32px; align-items:center; padding:44px 0 36px; }
+  .eyebrow{
+    font-family:var(--mono); font-size:12px; letter-spacing:.18em; color:var(--ink-3);
+    text-transform:uppercase; margin:0 0 12px; display:flex; align-items:center; gap:8px;
+  }
+  .eyebrow::before{ content:""; width:22px; height:1px; background:var(--ink-3); }
+  h1{
+    font-family:var(--serif); font-weight:700; font-size:clamp(28px, 4.6vw, 42px);
+    margin:0 0 14px; line-height:1.25; letter-spacing:.01em;
+  }
+  h1 .accent{ color:#8A6500; position:relative; white-space:nowrap; }
+  h1 .accent::after{ content:""; position:absolute; left:-4px; right:-4px; bottom:2px; height:10px;
+    background:var(--hl-soft); z-index:-1; border-radius:2px; }
+  .hero-sub{ color:var(--ink-2); margin:0; max-width:56ch; text-wrap:pretty; }
+  .hero-note{ font-family:var(--mono); font-size:12px; color:var(--ink-3); margin-top:14px; }
+
+  /* 签名图形：被高亮的目标列 */
+  .sig{ display:flex; flex-direction:column; align-items:flex-start; gap:10px; }
+  .sig-tag{
+    font-family:var(--mono); font-size:11px; letter-spacing:.14em; color:#7A5B00;
+    background:var(--hl); padding:3px 10px; border-radius:4px; font-weight:700;
+    box-shadow:0 1px 0 rgba(122,91,0,.4);
+  }
+  .sig-table{
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;
+    padding:12px; background:var(--card); border:1px solid var(--rule); border-radius:var(--radius);
+    box-shadow:var(--shadow); width:100%;
+  }
+  .sig-cell{
+    font-family:var(--mono); font-size:13px; padding:8px 10px; text-align:center;
+    border:1px solid var(--line); border-radius:4px; color:var(--ink-2); background:#fff;
+  }
+  .sig-cell.dim{ opacity:.5; }
+  .sig-cell.pick{
+    color:var(--ink); background:var(--hl-soft); border-color:var(--hl-line);
+    transform:translateY(-1px); box-shadow:0 2px 6px rgba(122,91,0,.22);
+    position:relative;
+  }
+  .sig-cell.pick::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--hl); border-radius:2px 0 0 2px; }
+  .sig-foot{ display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px; color:var(--ink-3); }
+  .sig-foot svg{ color:var(--ink-2); }
+  .sig-out{ background:var(--ink); color:#fff; padding:3px 10px; border-radius:4px; }
+
+  /* ========== 主体步骤 ========== */
+  main{ padding:36px 0 56px; display:flex; flex-direction:column; gap:20px; }
+  .card{
+    background:var(--card); border:1px solid var(--rule); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:24px 26px;
+  }
+  .step-head{ display:flex; align-items:baseline; gap:12px; margin-bottom:6px; }
+  .step-no{
+    font-family:var(--serif); font-weight:700; font-size:15px; color:#fff; background:var(--ink);
+    border-radius:6px; padding:2px 8px; letter-spacing:.05em;
+  }
+  .step-title{ font-family:var(--serif); font-weight:700; font-size:19px; margin:0; }
+  .step-desc{ color:var(--ink-2); margin:0 0 16px; font-size:14px; }
+  .step-body{ display:flex; flex-direction:column; gap:14px; }
+
+  /* 上传区 */
+  .dropzone{
+    border:1.5px dashed var(--rule); border-radius:var(--radius); padding:30px 20px;
+    text-align:center; cursor:pointer; transition:border-color .15s, background-color .15s;
+    background:#fff;
+  }
+  .dropzone:hover, .dropzone.dragover{ border-color:var(--hl-line); background:var(--hl-soft); }
+  .dz-icon{ margin:0 auto 10px; color:var(--ink-2); }
+  .dz-main{ font-weight:500; }
+  .dz-sub{ font-size:13px; color:var(--ink-3); margin-top:4px; font-family:var(--mono); }
+  input[type=file]{ position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
+
+  /* 文件清单 */
+  .file-list{ display:flex; flex-direction:column; gap:8px; }
+  .file-row{
+    display:flex; align-items:center; gap:12px; padding:10px 12px;
+    border:1px solid var(--line); border-radius:8px; background:#fff;
+  }
+  .file-idx{
+    font-family:var(--mono); font-size:12px; color:var(--ink-3); width:22px; text-align:right; flex:none;
+  }
+  .file-name{ font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1 1 auto; }
+  .file-size{ font-family:var(--mono); font-size:12px; color:var(--ink-3); flex:none; }
+  .file-dot{ width:8px; height:8px; border-radius:50%; flex:none; background:var(--rule); }
+  .file-dot.ok{ background:var(--ok); }
+  .file-dot.bad{ background:var(--bad); }
+  .file-dot.wait{ background:var(--hl); }
+  .file-remove{
+    flex:none; display:flex; align-items:center; justify-content:center; width:26px; height:26px;
+    border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; color:var(--ink-3);
+  }
+  .file-remove:hover{ color:var(--bad); border-color:var(--bad); }
+  .order-note{ font-size:12px; color:var(--ink-3); font-family:var(--mono); margin-top:6px; }
+
+  /* 列名输入 */
+  .name-row{ display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+  .field{ flex:1 1 320px; display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-weight:500; font-size:14px; }
+  input#colName{
+    font-size:15px; padding:10px 12px; border:1.5px solid var(--rule); border-radius:8px;
+    font-family:var(--sans); color:var(--ink); background:#fff; outline:none; transition:border-color .15s;
+  }
+  input#colName:focus{ border-color:var(--ink); }
+  .toggle{
+    display:flex; align-items:center; gap:8px; padding-top:28px; cursor:pointer; user-select:none;
+  }
+  .toggle input{ width:16px; height:16px; accent-color:var(--ink); cursor:pointer; }
+  .hint{ font-size:12px; color:var(--ink-3); font-family:var(--mono); }
+
+  /* 结果卡片 */
+  .results{ display:flex; flex-direction:column; gap:10px; }
+  .result{
+    border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:#fff;
+  }
+  .result-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .result-name{ font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60%; }
+  .chip{
+    font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; letter-spacing:.02em;
+  }
+  .chip.ok{ background:rgba(29,122,78,.12); color:var(--ok); }
+  .chip.missing{ background:rgba(192,69,44,.12); color:var(--bad); }
+  .chip.xls, .chip.error{ background:rgba(74,85,97,.12); color:var(--ink-2); }
+  .chip.wait{ background:var(--hl-soft); color:#7A5B00; }
+  .result-meta{ font-family:var(--mono); font-size:12px; color:var(--ink-3); margin-top:6px; display:flex; gap:14px; flex-wrap:wrap; }
+  .result-sample{ margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .sample-cell{
+    font-family:var(--mono); font-size:12px; padding:2px 8px; border:1px solid var(--line);
+    border-radius:4px; background:var(--hl-soft); color:var(--ink);
+  }
+  .sample-cell.dim{ background:#fff; color:var(--ink-3); }
+  .result-msg{ margin-top:8px; font-size:13px; color:var(--ink-2); }
+  .result-msg code{ font-family:var(--mono); font-size:12px; background:var(--paper); padding:1px 6px; border-radius:4px; }
+  .empty-state{ text-align:center; padding:26px 10px; color:var(--ink-3); font-size:14px; }
+
+  /* 预览表 */
+  .preview{ border:1px solid var(--line); border-radius:8px; overflow:auto; max-height:320px; background:#fff; }
+  .preview table{ border-collapse:collapse; width:100%; font-size:13px; }
+  .preview th, .preview td{
+    border:1px solid var(--line); padding:6px 12px; text-align:left; white-space:nowrap;
+    font-family:var(--mono);
+  }
+  .preview thead th{ background:var(--paper); font-family:var(--mono); font-weight:700; color:var(--ink-2); position:sticky; top:0; }
+  .preview thead th.pick{ background:var(--hl-soft); color:var(--ink); }
+  .preview tbody td.pick{ background:var(--hl-soft); }
+  .preview td.dim{ color:var(--ink-3); }
+
+  /* 汇总与生成 */
+  .action-bar{ display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:6px 0; }
+  .summary{ font-size:14px; color:var(--ink-2); flex:1 1 260px; }
+  .summary strong{ color:var(--ink); }
+  .summary .skip{ color:var(--bad); }
+  .btn{
+    display:inline-flex; align-items:center; gap:9px; padding:12px 22px; border-radius:9px;
+    font-family:var(--sans); font-size:15px; font-weight:700; border:none; cursor:pointer;
+    background:var(--ink); color:#fff; transition:transform .12s, box-shadow .12s;
+    box-shadow:0 1px 0 rgba(255,255,255,.12) inset, 0 4px 12px rgba(27,35,46,.18);
+  }
+  .btn:hover{ transform:translateY(-1px); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; transform:none; }
+  .btn svg{ flex:none; }
+
+  footer{ border-top:1px solid var(--rule); padding:20px 0 34px; }
+  footer .wrap{ display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--ink-3); font-family:var(--mono); }
+
+  @media (max-width:720px){
+    .hero-inner{ grid-template-columns:1fr; }
+    .sig{ max-width:340px; }
+    .result-name{ max-width:100%; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+    html{ scroll-behavior:auto; }
+  }
+  .fade-in{ animation:fadeIn .4s ease both; }
+  @keyframes fadeIn{ from{ opacity:0; transform:translateY(6px);} to{ opacity:1; transform:none;} }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap hero-inner">
+    <div class="fade-in">
+      <p class="eyebrow">Excel 工具 · 本地处理</p>
+      <h1>把多张表里的<span class="accent">同一列</span><br>按顺序合进一个新 Excel</h1>
+      <p class="hero-sub">上传一组表格文件，填入想提取的列名（以表格第一行为准）。工具会在每张表中定位这一列，再按上传顺序把各文件的该列数据复制到新生成的 Excel 文件中。</p>
+      <p class="hero-note">支持 .xlsx 与 .csv · 文件不出本机，不上传服务器</p>
+    </div>
+    <div class="sig" aria-hidden="true">
+      <span class="sig-tag">目标列</span>
+      <div class="sig-table">
+        <div class="sig-row" style="display:contents">
+          <span class="sig-cell dim">0x1F</span><span class="sig-cell pick">正常</span><span class="sig-cell dim">23.4</span>
+        </div>
+        <div class="sig-row" style="display:contents">
+          <span class="sig-cell dim">0x2A</span><span class="sig-cell pick">异常</span><span class="sig-cell dim">25.1</span>
+        </div>
+        <div class="sig-row" style="display:contents">
+          <span class="sig-cell dim">0x33</span><span class="sig-cell pick">正常</span><span class="sig-cell dim">22.8</span>
+        </div>
+      </div>
+      <div class="sig-foot">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        <span class="sig-out">新 Excel</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ===== 步骤 1：上传文件 ===== -->
+  <section class="card fade-in" id="step-upload">
+    <div class="step-head">
+      <span class="step-no">01</span>
+      <h2 class="step-title">上传表格文件</h2>
+    </div>
+    <p class="step-desc">可一次选择多个文件，支持 .xlsx 与 .csv（旧版 .xls 请先另存为 .xlsx）。</p>
+    <div class="step-body">
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="选择或拖入表格文件">
+        <svg class="dz-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <div class="dz-main">点击选择文件，或把文件拖到这里</div>
+        <div class="dz-sub">.xlsx · .csv（可多选）</div>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx,.csv,.xls,.txt" multiple>
+      <div class="file-list" id="fileList"></div>
+      <p class="order-note" id="orderNote" style="display:none">合并顺序与列表顺序一致（即上传顺序）。可移除不需要的文件。</p>
+    </div>
+  </section>
+
+  <!-- ===== 步骤 2：填写列名 ===== -->
+  <section class="card fade-in" id="step-name">
+    <div class="step-head">
+      <span class="step-no">02</span>
+      <h2 class="step-title">填写要提取的列名</h2>
+    </div>
+    <p class="step-desc">输入目标列在第一行的名称，按上传顺序从每张表中提取该列。</p>
+    <div class="step-body">
+      <div class="name-row">
+        <div class="field">
+          <label for="colName">列名（第一行表头）</label>
+          <input id="colName" type="text" placeholder="例如：左驾控制台-CAN1通讯状态" autocomplete="off">
+          <span class="hint">逐字匹配（忽略首尾空格）；如示例列名可直接复制粘贴。</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="fuzzyToggle">
+          <span>模糊匹配（列名包含输入内容即可）</span>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 步骤 3：检查与预览 ===== -->
+  <section class="card fade-in" id="step-preview">
+    <div class="step-head">
+      <span class="step-no">03</span>
+      <h2 class="step-title">检查解析结果</h2>
+    </div>
+    <p class="step-desc">确认每张表都定位到了目标列，再生成新的 Excel 文件。</p>
+    <div class="step-body">
+      <div class="results" id="results"></div>
+      <div class="preview" id="preview" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- ===== 生成 ===== -->
+  <section class="action-bar fade-in" id="actionBar">
+    <p class="summary" id="summary">上传文件并填写列名后，这里会显示提取范围。</p>
+    <button class="btn" id="genBtn" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      生成 Excel 并下载
+    </button>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Excel 列提取工具</span>
+    <span>所有解析与生成均在浏览器本地完成，文件不会上传</span>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   Extractor：纯前端 XLSX 解析 / 生成核心（无第三方依赖）
+   浏览器原生 API：DecompressionStream / TextEncoder / TextDecoder
+   ============================================================ */
+globalThis.Extractor = (function () {
+
+  /* ---------- 小工具 ---------- */
+  function utf8(u8){ return new TextDecoder("utf-8").decode(u8); }
+  function xmlUnescape(s){
+    return String(s)
+      .replace(/&#x([0-9a-fA-F]+);/g, function(m, d){ return String.fromCodePoint(parseInt(d, 16)); })
+      .replace(/&#(\d+);/g, function(m, d){ return String.fromCodePoint(+d); })
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, "\"").replace(/&apos;/g, "'")
+      .replace(/&amp;/g, "&");
+  }
+  function xmlEscape(s){
+    return String(s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /* ---------- 极简 XML 解析（字符串级，兼容浏览器与 Node） ---------- */
+  /* 返回树：{name, attrs:{}, children:[{type:'text',text}|node]} */
+  function xmlParse(str){
+    str = str.replace(/<\?xml[^>]*\?>/g, "");
+    var root = { name: "#root", attrs: {}, children: [] };
+    var stack = [root];
+    var re = /<(\/?)([A-Za-z0-9:_-]+)([^>]*)>/g;
+    var last = 0, m;
+    while ((m = re.exec(str)) !== null) {
+      var text = str.slice(last, m.index);
+      if (text) { var t = xmlUnescape(text); if (t) stack[stack.length - 1].children.push({ type: "text", text: t }); }
+      last = re.lastIndex;
+      var closing = m[1], tag = m[2], rest = m[3];
+      if (closing) { if (stack.length > 1) stack.pop(); continue; }
+      var attrs = {};
+      var ar = /([A-Za-z0-9:_-]+)\s*=\s*"([^"]*)"/g, am;
+      while ((am = ar.exec(rest)) !== null) attrs[am[1]] = xmlUnescape(am[2]);
+      var selfClose = /\/\s*$/.test(rest);
+      var node = { name: tag, attrs: attrs, children: [] };
+      stack[stack.length - 1].children.push(node);
+      if (!selfClose) stack.push(node);
+    }
+    if (last < str.length) { var t2 = xmlUnescape(str.slice(last)); if (t2) stack[stack.length - 1].children.push({ type: "text", text: t2 }); }
+    return root;
+  }
+  function elText(node){
+    var out = "";
+    (function walk(n){
+      if (n.type === "text") { out += n.text; return; }
+      for (var i = 0; i < n.children.length; i++) walk(n.children[i]);
+    })(node);
+    return out;
+  }
+  function findEls(root, name){
+    var out = [];
+    (function walk(n){
+      if (n.type === "text") return;
+      if (n.name === name) out.push(n);
+      for (var i = 0; i < n.children.length; i++) walk(n.children[i]);
+    })(root);
+    return out;
+  }
+
+  /* ---------- ZIP 读取（走中央目录，支持 stored / deflate-raw） ---------- */
+  async function inflateRaw(u8){
+    var ds = new DecompressionStream("deflate-raw");
+    var stream = new Blob([u8]).stream().pipeThrough(ds);
+    var buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+  function readZip(bytes){
+    var u8 = new Uint8Array(bytes);
+    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    var eocd = -1;
+    var from = Math.max(0, u8.length - 65558);
+    for (var i = u8.length - 22; i >= from; i--) {
+      if (u8[i] === 0x50 && u8[i+1] === 0x4b && u8[i+2] === 0x05 && u8[i+3] === 0x06) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("不是有效的 ZIP / XLSX 文件");
+    var cdOff = dv.getUint32(eocd + 16, true);
+    var count = dv.getUint16(eocd + 10, true);
+    var out = new Map();
+    var p = cdOff;
+    for (var n = 0; n < count; n++) {
+      if (u8[p] !== 0x50 || u8[p+1] !== 0x4b || u8[p+2] !== 0x01 || u8[p+3] !== 0x02) break;
+      var method = dv.getUint16(p + 10, true);
+      var compSize = dv.getUint32(p + 20, true);
+      var nameLen = dv.getUint16(p + 28, true);
+      var extraLen = dv.getUint16(p + 30, true);
+      var commentLen = dv.getUint16(p + 32, true);
+      var localOff = dv.getUint32(p + 42, true);
+      var name = utf8(u8.slice(p + 46, p + 46 + nameLen));
+      var dataStart = localOff + 30 + dv.getUint16(localOff + 26, true) + dv.getUint16(localOff + 28, true);
+      var comp = u8.slice(dataStart, dataStart + compSize);
+      if (method === 0) { out.set(name, comp); }
+      else if (method === 8) { out.set(name, inflateRaw(comp)); }  /* 异步结果由调用方 await */
+      else throw new Error("不支持的压缩方式: " + method);
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return out;
+  }
+
+  /* ---------- XLSX 解析 ---------- */
+  function colFromRef(r){
+    var m = /^([A-Z]+)/.exec(r); if (!m) return 0;
+    var s = m[1], n = 0;
+    for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+    return n - 1;
+  }
+  async function parseXlsx(bytes){
+    var files = readZip(bytes);
+    var shared = [];
+    var sst = files.get("xl/sharedStrings.xml");
+    if (sst) {
+      var sstRoot = xmlParse(utf8(await sst));
+      shared = findEls(sstRoot, "si").map(elText);
+    }
+    var wbRoot = xmlParse(utf8(await files.get("xl/workbook.xml")));
+    var sheetsMeta = findEls(wbRoot, "sheet").map(function (s){ return { name: s.attrs.name || "", rid: s.attrs["r:id"] }; });
+    var relsRoot = xmlParse(utf8(await files.get("xl/_rels/workbook.xml.rels")));
+    var relMap = {};
+    findEls(relsRoot, "Relationship").forEach(function (r){ relMap[r.attrs.Id] = r.attrs.Target || ""; });
+    var out = { sheets: [] };
+    for (var i = 0; i < sheetsMeta.length; i++) {
+      var meta = sheetsMeta[i];
+      var target = relMap[meta.rid] || "";
+      var wsFile = files.get(target) || files.get(target.replace(/^\/+/, ""));
+      if (!wsFile) continue;
+      var wsRoot = xmlParse(utf8(await wsFile));
+      var rowsArr = [];
+      findEls(wsRoot, "row").forEach(function (rowEl){
+        var cells = {};
+        findEls(rowEl, "c").forEach(function (cEl){
+          var ci = colFromRef(cEl.attrs.r || "A1");
+          var t = cEl.attrs.t || "n";
+          var v = elText(cEl);
+          if (t === "s") { var idx = parseInt(v, 10); v = (idx >= 0 && idx < shared.length) ? shared[idx] : ""; }
+          cells[ci] = v;
+        });
+        var rn = rowEl.attrs.r ? parseInt(rowEl.attrs.r, 10) : (rowsArr.length + 1);
+        rowsArr.push({ r: rn, cells: cells });
+      });
+      rowsArr.sort(function (a, b){ return a.r - b.r; });
+      var headers = [];
+      if (rowsArr.length) {
+        var first = rowsArr[0].cells;
+        Object.keys(first).forEach(function (k){ headers[+k] = first[k]; });
+        for (var h = 0; h < headers.length; h++) if (headers[h] === undefined) headers[h] = "";
+      }
+      out.sheets.push({ name: meta.name, headers: headers, rows: rowsArr });
+    }
+    return out;
+  }
+
+  /* ---------- CSV 解析 ---------- */
+  function parseCsvText(text){
+    var firstLine = text.slice(0, text.indexOf("\n") > -1 ? text.indexOf("\n") : text.length);
+    var comma = firstLine.split(",").length, tab = firstLine.split("\t").length;
+    var delim = (comma >= tab) ? "," : "\t";
+    var records = [], rec = [], field = "", inQ = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (inQ) {
+        if (ch === "\"") { if (text[i+1] === "\"") { field += "\""; i++; } else inQ = false; }
+        else field += ch;
+      } else {
+        if (ch === "\"") inQ = true;
+        else if (ch === delim) { rec.push(field); field = ""; }
+        else if (ch === "\n") { rec.push(field); field = ""; records.push(rec); rec = []; }
+        else if (ch === "\r") { if (text[i+1] !== "\n") { rec.push(field); field = ""; records.push(rec); rec = []; } }
+        else field += ch;
+      }
+    }
+    if (field !== "" || rec.length > 0) { rec.push(field); records.push(rec); }
+    return records;
+  }
+  function parseCsv(u8){
+    var text;
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(u8); }
+    catch (e) { text = new TextDecoder("gbk").decode(u8); }
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    var records = parseCsvText(text);
+    if (!records.length) return { headers: [], rows: [] };
+    var headers = records[0];
+    return { headers: headers, rows: records.slice(1) };
+  }
+
+  /* ---------- ZIP 写出（stored 存储，无需压缩） ---------- */
+  var crcTable = null;
+  function crc32(u8){
+    if (!crcTable) {
+      crcTable = new Int32Array(256);
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[n] = c;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < u8.length; i++) crc = crcTable[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function makeZip(entries){
+    var now = new Date();
+    var time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    var date = (((now.getFullYear() - 1980) & 0x7F) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    var parts = [], central = [], offset = 0;
+    entries.forEach(function (e){
+      var data = typeof e.data === "string" ? new TextEncoder().encode(e.data) : e.data;
+      var nameB = new TextEncoder().encode(e.name);
+      var crc = crc32(data);
+      var lh = new Uint8Array(30), dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true); dv.setUint16(10, time, true); dv.setUint16(12, date, true);
+      dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true);
+      dv.setUint16(26, nameB.length, true); dv.setUint16(28, 0, true);
+      parts.push(lh, nameB, data);
+      var ch = new Uint8Array(46), dv2 = new DataView(ch.buffer);
+      dv2.setUint32(0, 0x02014b50, true); dv2.setUint16(4, 20, true); dv2.setUint16(6, 20, true); dv2.setUint16(8, 0x0800, true);
+      dv2.setUint16(10, 0, true); dv2.setUint16(12, time, true); dv2.setUint16(14, date, true);
+      dv2.setUint32(16, crc, true); dv2.setUint32(20, data.length, true); dv2.setUint32(24, data.length, true);
+      dv2.setUint16(28, nameB.length, true); dv2.setUint16(30, 0, true); dv2.setUint16(32, 0, true);
+      dv2.setUint16(34, 0, true); dv2.setUint16(36, 0, true); dv2.setUint32(38, 0, true); dv2.setUint32(42, offset, true);
+      central.push(ch, nameB);
+      offset += 30 + nameB.length + data.length;
+    });
+    var cdSize = central.reduce(function (s, b){ return s + b.length; }, 0);
+    var eocd = new Uint8Array(22), dv3 = new DataView(eocd.buffer);
+    dv3.setUint32(0, 0x06054b50, true); dv3.setUint16(4, 0, true); dv3.setUint16(6, 0, true);
+    dv3.setUint16(8, entries.length, true); dv3.setUint16(10, entries.length, true);
+    dv3.setUint32(12, cdSize, true); dv3.setUint32(16, offset, true); dv3.setUint16(20, 0, true);
+    var all = parts.concat(central, [eocd]);
+    var total = all.reduce(function (s, b){ return s + b.length; }, 0);
+    var out = new Uint8Array(total), o = 0;
+    all.forEach(function (b){ out.set(b, o); o += b.length; });
+    return out.buffer;
+  }
+
+  /* ---------- XLSX 写出 ---------- */
+  /* sheets: [{name, rows: [[cell,...], ...]}]，'' 表示空白单元格 */
+  function buildXlsx(sheets){
+    var sstMap = new Map();   /* 字符串 -> 索引 */
+    function sstIndex(s){
+      if (sstMap.has(s)) return sstMap.get(s);
+      var idx = sstMap.size; sstMap.set(s, idx); return idx;
+    }
+    var sheetXmls = [];
+    sheets.forEach(function (sh, si){
+      var rowsXml = [];
+      sh.rows.forEach(function (rowArr, ri){
+        var cellsXml = [];
+        rowArr.forEach(function (val, ci){
+          if (val === "" || val === undefined || val === null) return;
+          var ref = String.fromCharCode(65 + ci) + (ri + 1);
+          cellsXml.push('<c r="' + ref + '" t="s"><v>' + sstIndex(String(val)) + "</v></c>");
+        });
+        rowsXml.push("<row r=\"" + (ri + 1) + "\">" + cellsXml.join("") + "</row>");
+      });
+      var sheetId = si + 1;
+      sheetXmls.push({
+        name: sh.name,
+        file: "worksheets/sheet" + sheetId + ".xml",
+        xml: '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rowsXml.join("") + "</sheetData></worksheet>"
+      });
+    });
+    var sstXml = '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' + sstMap.size + '" uniqueCount="' + sstMap.size + '">' +
+      Array.from(sstMap.keys()).map(function (s){ return "<si><t>" + xmlEscape(s) + "</t></si>"; }).join("") + "</sst>";
+    var sheetsTags = sheetXmls.map(function (sh, i){ return '<sheet name="' + xmlEscape(sh.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join("");
+    var relsTags = sheetXmls.map(function (sh, i){ return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="' + sh.file + '"/>'; }).join("") +
+      '<Relationship Id="rId' + (sheetXmls.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>' +
+      '<Relationship Id="rId' + (sheetXmls.length + 2) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+    var enc = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+    var entries = [
+      { name: "[Content_Types].xml", data: enc + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheetXmls.map(function (sh, i){ return '<Override PartName="/xl/' + sh.file + '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join("") + '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>' },
+      { name: "_rels/.rels", data: enc + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: "xl/workbook.xml", data: enc + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + sheetsTags + "</sheets></workbook>" },
+      { name: "xl/_rels/workbook.xml.rels", data: enc + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + relsTags + "</Relationships>" },
+      { name: "xl/styles.xml", data: enc + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="0"/><fonts count="1"><font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium9" defaultPivotStyle="PivotStyleLight16"/></styleSheet>' }
+    ];
+    sheetXmls.forEach(function (sh){ entries.push({ name: "xl/" + sh.file, data: enc + sh.xml }); });
+    entries.push({ name: "xl/sharedStrings.xml", data: enc + sstXml });
+    return makeZip(entries);
+  }
+
+  return { parseXlsx: parseXlsx, parseCsv: parseCsv, buildXlsx: buildXlsx, readZip: readZip, inflateRaw: inflateRaw, xmlParse: xmlParse, elText: elText, findEls: findEls, colFromRef: colFromRef };
+})();
+
+/* ============================================================
+   应用逻辑与界面
+   ============================================================ */
+var state = { files: [], columnName: "", fuzzy: false, results: [] };
+var $ = function (id){ return document.getElementById(id); };
+var parseTimer = null;
+
+function fmtSize(bytes){
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1048576).toFixed(1) + " MB";
+}
+function fmtNum(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+function fileKey(f){ return f.name + "|" + f.size + "|" + f.lastModified; }
+function colLetter(i){ return String.fromCharCode(65 + i); }
+
+/* ---------- 文件选择 / 移除 ---------- */
+var input = $("fileInput"), dz = $("dropzone");
+input.addEventListener("change", function (){
+  addFiles(Array.from(input.files));
+  input.value = "";
+});
+dz.addEventListener("click", function (){ input.click(); });
+dz.addEventListener("keydown", function (e){ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+["dragenter", "dragover"].forEach(function (ev){
+  dz.addEventListener(ev, function (e){ e.preventDefault(); dz.classList.add("dragover"); });
+});
+["dragleave", "drop"].forEach(function (ev){
+  dz.addEventListener(ev, function (e){ e.preventDefault(); dz.classList.remove("dragover"); });
+});
+dz.addEventListener("drop", function (e){ addFiles(Array.from(e.dataTransfer.files)); });
+
+function addFiles(list){
+  list.forEach(function (f){
+    var ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (["xlsx", "csv", "xls", "txt"].indexOf(ext) < 0) return;
+    if (state.files.some(function (x){ return fileKey(x) === fileKey(f); })) return;
+    state.files.push(f);
+  });
+  renderFiles();
+  scheduleParse();
+}
+function removeFile(idx){
+  state.files.splice(idx, 1);
+  renderFiles();
+  scheduleParse();
+}
+
+/* ---------- 解析 ---------- */
+$("colName").addEventListener("input", function (){ state.columnName = this.value; scheduleParse(); });
+$("fuzzyToggle").addEventListener("change", function (){ state.fuzzy = this.checked; scheduleParse(); });
+
+function scheduleParse(){
+  clearTimeout(parseTimer);
+  parseTimer = setTimeout(runParse, 260);
+}
+
+function findCol(headers, name, fuzzy){
+  var n = name.trim();
+  for (var i = 0; i < headers.length; i++) {
+    var h = String(headers[i] === undefined ? "" : headers[i]).trim();
+    if (fuzzy) { if (h !== "" && h.toLowerCase().indexOf(n.toLowerCase()) > -1) return i; }
+    else { if (h === n) return i; }
+  }
+  return -1;
+}
+
+async function analyzeFile(file, name, fuzzy){
+  var base = { file: file };
+  if (!name) return Object.assign(base, { status: "waiting", message: "请先在第 2 步填写要提取的列名" });
+  var u8 = new Uint8Array(await file.arrayBuffer());
+  var head = u8[0] === 0x50 && u8[1] === 0x4b;
+  var ole = u8[0] === 0xd0 && u8[1] === 0xcf && u8[2] === 0x11 && u8[3] === 0xe0;
+  var ext = (file.name.split(".").pop() || "").toLowerCase();
+  try {
+    if (head) {
+      var wb = await Extractor.parseXlsx(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
+      if (!wb.sheets.length) return Object.assign(base, { status: "error", message: "文件中没有可读取的工作表" });
+      for (var i = 0; i < wb.sheets.length; i++) {
+        var s = wb.sheets[i];
+        var idx = findCol(s.headers, name, fuzzy);
+        if (idx >= 0) {
+          var values = s.rows.slice(1).map(function (r){ return (r.cells[idx] === undefined ? "" : r.cells[idx]); });
+          return Object.assign(base, { status: "ok", sheetName: s.name, colPos: idx + 1, rowCount: values.length, values: values, headers: s.headers });
+        }
+      }
+      return Object.assign(base, { status: "missing", message: "在所有工作表中都未找到该列", headers: wb.sheets[0].headers });
+    }
+    if (ole) return Object.assign(base, { status: "xls", message: "旧版 .xls 暂不支持，请在 Excel 中另存为 .xlsx 后重新上传" });
+    if (ext === "csv" || ext === "txt" || ext === "") {
+      var csv = Extractor.parseCsv(u8);
+      if (!csv.headers.length) return Object.assign(base, { status: "error", message: "CSV 内容为空或无法解析" });
+      var ci = findCol(csv.headers, name, fuzzy);
+      if (ci < 0) return Object.assign(base, { status: "missing", message: "第一行中未找到该列", headers: csv.headers });
+      var vals = csv.rows.map(function (r){ return (r[ci] === undefined ? "" : r[ci]); });
+      return Object.assign(base, { status: "ok", sheetName: "—", colPos: ci + 1, rowCount: vals.length, values: vals, headers: csv.headers });
+    }
+    return Object.assign(base, { status: "error", message: "无法识别的文件类型（." + ext + "）" });
+  } catch (err) {
+    return Object.assign(base, { status: "error", message: "读取失败：" + err.message });
+  }
+}
+
+async function runParse(){
+  var name = state.columnName.trim();
+  state.results = [];
+  for (var i = 0; i < state.files.length; i++) {
+    state.results.push(await analyzeFile(state.files[i], name, state.fuzzy));
+  }
+  renderFiles();
+  renderResults();
+  renderSummary();
+}
+
+/* ---------- 渲染 ---------- */
+function renderFiles(){
+  var box = $("fileList");
+  $("orderNote").style.display = state.files.length ? "block" : "none";
+  if (!state.files.length) { box.innerHTML = ""; return; }
+  box.innerHTML = state.files.map(function (f, i){
+    var r = state.results[i];
+    var dot = "wait";
+    if (r) { if (r.status === "ok") dot = "ok"; else if (r.status === "missing" || r.status === "xls" || r.status === "error") dot = "bad"; }
+    return '<div class="file-row">' +
+      '<span class="file-idx">' + (i + 1) + '</span>' +
+      '<span class="file-name" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
+      '<span class="file-size">' + fmtSize(f.size) + '</span>' +
+      '<span class="file-dot ' + dot + '"></span>' +
+      '<button class="file-remove" data-i="' + i + '" title="移除" aria-label="移除 ' + esc(f.name) + '">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+      '</button>' +
+    '</div>';
+  }).join("");
+  box.querySelectorAll(".file-remove").forEach(function (b){
+    b.addEventListener("click", function (){ removeFile(+b.dataset.i); });
+  });
+}
+
+function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+function statusChip(r){
+  var map = {
+    ok: ["找到目标列", "ok"],
+    missing: ["未找到该列", "missing"],
+    xls: [".xls 不支持", "xls"],
+    error: ["读取失败", "error"],
+    waiting: ["等待列名", "wait"]
+  };
+  var m = map[r.status] || ["—", "wait"];
+  return '<span class="chip ' + m[1] + '">' + m[0] + "</span>";
+}
+
+function renderResults(){
+  var box = $("results");
+  if (!state.files.length) {
+    box.innerHTML = '<div class="empty-state">还没有文件。完成第 1 步上传后，这里会逐张显示解析结果。</div>';
+    $("preview").style.display = "none";
+    return;
+  }
+  if (!state.columnName.trim()) {
+    box.innerHTML = '<div class="empty-state">在第 2 步填写列名后，将自动开始解析。</div>';
+    $("preview").style.display = "none";
+    return;
+  }
+  box.innerHTML = state.results.map(function (r, i){
+    var name = esc(r.file.name);
+    if (r.status === "ok") {
+      var samples = r.values.slice(0, 4).map(function (v){ return '<span class="sample-cell">' + esc(v) + "</span>"; }).join("");
+      var more = r.rowCount > 4 ? '<span class="sample-cell dim">…共 ' + fmtNum(r.rowCount) + " 行</span>" : "";
+      return '<div class="result">' +
+        '<div class="result-head"><span class="result-name">' + name + "</span>" + statusChip(r) + "</div>" +
+        '<div class="result-meta"><span>工作表：' + esc(r.sheetName) + "</span><span>列位置：第 " + r.colPos + " 列</span><span>数据行数：<b>" + fmtNum(r.rowCount) + "</b></span></div>" +
+        '<div class="result-sample">' + samples + more + "</div>" +
+      "</div>";
+    }
+    var msg = esc(r.message);
+    var headHint = (r.status === "missing" && r.headers) ? headerHint(r.headers) : "";
+    return '<div class="result">' +
+      '<div class="result-head"><span class="result-name">' + name + "</span>" + statusChip(r) + "</div>" +
+      '<div class="result-msg">' + msg + headHint + "</div>" +
+    "</div>";
+  }).join("");
+  renderPreview();
+}
+
+function headerHint(headers){
+  var shown = headers.slice(0, 8).filter(function (h){ return String(h).trim() !== ""; }).map(function (h){ return "<code>" + esc(String(h).trim()) + "</code>"; }).join(" ");
+  return '<div style="margin-top:6px">文件第一行前几项：' + (shown || "<code>（空）</code>") + "</div>";
+}
+
+function renderPreview(){
+  var wrap = $("preview");
+  var ok = state.results.filter(function (r){ return r.status === "ok"; });
+  if (!ok.length) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
+  var showRows = 5;
+  var thead = '<tr><th style="background:#fff"></th>' + ok.map(function (r){
+    return '<th class="pick">' + esc(shortName(r.file.name)) + "</th>";
+  }).join("") + "</tr>";
+  var hrow = "<tr><th>列名</th>" + ok.map(function (){ return '<th class="pick">' + esc(state.columnName.trim()) + "</th>"; }).join("") + "</tr>";
+  var body = "";
+  for (var i = 0; i < showRows; i++) {
+    var cells = ok.map(function (r){
+      var v = i < r.values.length ? r.values[i] : "";
+      return '<td class="pick">' + esc(v) + "</td>";
+    }).join("");
+    body += "<tr><td>" + (i + 1) + "</td>" + cells + "</tr>";
+  }
+  wrap.innerHTML = "<table><thead>" + thead + hrow + "</thead><tbody>" + body +
+    '<tr><td></td>' + ok.map(function (r){ return '<td class="dim">…共 ' + fmtNum(r.rowCount) + " 行</td>"; }).join("") + "</tr></tbody></table>";
+  wrap.style.display = "block";
+}
+
+function shortName(n){
+  return n.length > 26 ? n.slice(0, 24) + "…" : n;
+}
+
+function renderSummary(){
+  var ok = state.results.filter(function (r){ return r.status === "ok"; });
+  var totalRows = ok.reduce(function (s, r){ return s + r.rowCount; }, 0);
+  var sum = $("summary"), btn = $("genBtn");
+  if (!state.files.length) {
+    sum.innerHTML = "上传文件并填写列名后，这里会显示提取范围。";
+    btn.disabled = true; return;
+  }
+  if (!state.columnName.trim()) {
+    sum.innerHTML = "请先填写要提取的列名。";
+    btn.disabled = true; return;
+  }
+  if (!ok.length) {
+    sum.innerHTML = "<strong>0</strong> 个文件找到目标列。请检查列名，或打开「模糊匹配」后重试。";
+    btn.disabled = true; return;
+  }
+  var skip = state.results.length - ok.length;
+  sum.innerHTML = '将按上传顺序从 <strong>' + ok.length + " / " + state.results.length + "</strong> 个文件提取，共 <strong>" + fmtNum(totalRows) + "</strong> 行数据" +
+    (skip ? '，另有 <span class="skip">' + skip + "</span> 个文件未找到该列（已跳过）" : "") + "。";
+  btn.disabled = false;
+}
+
+/* ---------- 生成与下载 ---------- */
+function sanitizeName(s){
+  return String(s).replace(/[\\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "") || "提取列";
+}
+$("genBtn").addEventListener("click", function (){
+  var ok = state.results.filter(function (r){ return r.status === "ok"; });
+  if (!ok.length) return;
+  var colName = state.columnName.trim();
+  var columns = ok.map(function (r){ return [colName].concat(r.values); });
+  var maxRows = Math.max.apply(null, columns.map(function (c){ return c.length - 1; }));
+  var grid = [columns.map(function (c){ return c[0]; })];
+  for (var i = 1; i <= maxRows; i++) {
+    grid.push(columns.map(function (c){ return (i < c.length ? c[i] : ""); }));
+  }
+  var mapping = [["列", "表头", "来源文件", "工作表", "数据行数"]];
+  ok.forEach(function (r, j){
+    mapping.push([colLetter(j), colName, r.file.name, r.sheetName, String(r.rowCount)]);
+  });
+  var ab = Extractor.buildXlsx([
+    { name: "汇总", rows: grid },
+    { name: "列来源", rows: mapping }
+  ]);
+  var blob = new Blob([ab], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = sanitizeName(colName) + "_提取汇总.xlsx";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function (){ URL.revokeObjectURL(url); }, 3000);
+});
+</script>
+</body>
+</html>
