@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#F1F2EE">
+<script>if(navigator.userAgent.indexOf("Electron")>-1)document.documentElement.classList.add("is-app");</script>
 <meta name="description" content="从多张 Excel / CSV 中按列名提取同一列，并按上传顺序合并成新的 Excel。完全离线。">
 <title>Excel 列提取工具</title>
 <style>
@@ -44,6 +45,9 @@
 
   /* ---------- 顶栏 ---------- */
   .topbar{ position:sticky; top:0; z-index:20; background:rgba(241,242,238,.94); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  html.is-app .topbar{ -webkit-app-region:drag; }
+  html.is-app .topbar-inner{ padding-right:152px; }
+  html.is-app .topbar a, html.is-app .topbar button{ -webkit-app-region:no-drag; }
   .topbar-inner{ height:54px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
   .brand{ display:flex; align-items:center; gap:10px; min-width:0; }
   .brand svg{ flex:none; display:block; }

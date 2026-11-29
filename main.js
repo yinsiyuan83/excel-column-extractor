@@ -8,10 +8,17 @@ function createWindow() {
     height: 820,
     minWidth: 780,
     minHeight: 640,
-    backgroundColor: "#EDF0F3",
+    backgroundColor: "#F1F2EE",
     icon: path.join(__dirname, "icon.ico"),
     title: "Excel 列提取工具",
     autoHideMenuBar: true,
+    show: false,
+    titleBarStyle: "hidden",
+    titleBarOverlay: {
+      color: "#F1F2EE",
+      symbolColor: "#4E534B",
+      height: 54
+    },
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -19,6 +26,7 @@ function createWindow() {
     }
   });
   win.loadFile("index.html");
+  win.once("ready-to-show", () => win.show());
 }
 
 function buildMenu() {
