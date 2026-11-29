@@ -3,324 +3,307 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F1F2EE">
+<meta name="description" content="从多张 Excel / CSV 中按列名提取同一列，并按上传顺序合并成新的 Excel。完全离线。">
 <title>Excel 列提取工具</title>
-<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
 <style>
-  /* ========== 基础 ========== */
   :root{
-    --paper:#EDF0F3;
-    --card:#FBFCFC;
-    --ink:#1B232E;
-    --ink-2:#4A5561;
-    --ink-3:#7A8490;
-    --rule:#C9D2DA;
-    --line:#DFE5EA;
-    --hl:#F6C945;
-    --hl-soft:rgba(246,201,69,.20);
-    --hl-line:rgba(214,162,20,.55);
-    --ok:#1D7A4E;
-    --bad:#C0452C;
-    --shadow:0 1px 2px rgba(27,35,46,.06), 0 8px 24px rgba(27,35,46,.06);
-    --radius:10px;
-    --serif:"Noto Serif SC","Songti SC","SimSun",serif;
-    --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
-    --mono:ui-monospace,"Cascadia Code",Consolas,"SF Mono",Menlo,monospace;
+    --paper:#F1F2EE;
+    --paper-2:#E8E9E3;
+    --surface:#FFFFFF;
+    --ink:#161814;
+    --ink-2:#4E534B;
+    --ink-3:#6E7268;
+    --line:#DFE0D8;
+    --line-2:#C9CBC1;
+    --amber:#EBB92B;
+    --amber-deep:#6E5100;
+    --amber-soft:#FBF0CC;
+    --ok:#2E6B4A;
+    --ok-soft:#EAF3ED;
+    --bad:#B0402A;
+    --bad-soft:#FAECE8;
+    --radius:8px;
+    --shell:1080px;
+    --sans:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+    --mono:"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",Menlo,monospace;
   }
-  *{ box-sizing:border-box; }
-  html{ scroll-behavior:smooth; }
+  *,*::before,*::after{ box-sizing:border-box; }
+  html{ -webkit-text-size-adjust:100%; }
   body{
-    margin:0;
-    color:var(--ink);
-    font-family:var(--sans);
-    font-size:15px;
-    line-height:1.6;
+    margin:0; color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.6;
     background-color:var(--paper);
     background-image:
-      linear-gradient(rgba(27,35,46,.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(27,35,46,.035) 1px, transparent 1px);
-    background-size:28px 28px;
+      linear-gradient(rgba(22,24,20,.026) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(22,24,20,.026) 1px, transparent 1px);
+    background-size:32px 32px;
   }
-  a{ color:inherit; }
-  .wrap{ max-width:960px; margin:0 auto; padding:0 20px; }
+  .shell{ max-width:var(--shell); margin:0 auto; padding-left:24px; padding-right:24px; }
+  .skip{ position:absolute; left:-9999px; top:0; background:var(--ink); color:#fff; padding:10px 14px; border-radius:0 0 6px 0; z-index:100; }
+  .skip:focus{ left:0; }
 
-  /* ========== 顶栏 / Hero ========== */
-  header.hero{ border-bottom:1px solid var(--rule); background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0)); }
-  .hero-inner{ display:grid; grid-template-columns:1.2fr .8fr; gap:32px; align-items:center; padding:44px 0 36px; }
-  .eyebrow{
-    font-family:var(--mono); font-size:12px; letter-spacing:.18em; color:var(--ink-3);
-    text-transform:uppercase; margin:0 0 12px; display:flex; align-items:center; gap:8px;
-  }
-  .eyebrow::before{ content:""; width:22px; height:1px; background:var(--ink-3); }
-  h1{
-    font-family:var(--serif); font-weight:700; font-size:clamp(28px, 4.6vw, 42px);
-    margin:0 0 14px; line-height:1.25; letter-spacing:.01em;
-  }
-  h1 .accent{ color:#8A6500; position:relative; white-space:nowrap; }
-  h1 .accent::after{ content:""; position:absolute; left:-4px; right:-4px; bottom:2px; height:10px;
-    background:var(--hl-soft); z-index:-1; border-radius:2px; }
-  .hero-sub{ color:var(--ink-2); margin:0; max-width:56ch; text-wrap:pretty; }
-  .hero-note{ font-family:var(--mono); font-size:12px; color:var(--ink-3); margin-top:14px; }
+  /* ---------- 顶栏 ---------- */
+  .topbar{ position:sticky; top:0; z-index:20; background:rgba(241,242,238,.94); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  .topbar-inner{ height:54px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .brand{ display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand svg{ flex:none; display:block; }
+  .brand-name{ font-weight:600; font-size:13.5px; letter-spacing:.01em; white-space:nowrap; }
+  .brand-ver{ font-family:var(--mono); font-size:10px; color:var(--ink-3); border:1px solid var(--line-2); border-radius:3px; padding:1px 5px; letter-spacing:.04em; }
+  .topbar-meta{ display:flex; align-items:center; gap:14px; font-size:11.5px; color:var(--ink-3); white-space:nowrap; }
+  .live{ display:flex; align-items:center; gap:6px; color:var(--ink-2); }
+  .live::before{ content:""; width:6px; height:6px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px rgba(46,107,74,.12); }
+  .meta-sep{ width:1px; height:12px; background:var(--line-2); }
 
-  /* 签名图形：被高亮的目标列 */
-  .sig{ display:flex; flex-direction:column; align-items:flex-start; gap:10px; }
-  .sig-tag{
-    font-family:var(--mono); font-size:11px; letter-spacing:.14em; color:#7A5B00;
-    background:var(--hl); padding:3px 10px; border-radius:4px; font-weight:700;
-    box-shadow:0 1px 0 rgba(122,91,0,.4);
-  }
-  .sig-table{
-    display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;
-    padding:12px; background:var(--card); border:1px solid var(--rule); border-radius:var(--radius);
-    box-shadow:var(--shadow); width:100%;
-  }
-  .sig-cell{
-    font-family:var(--mono); font-size:13px; padding:8px 10px; text-align:center;
-    border:1px solid var(--line); border-radius:4px; color:var(--ink-2); background:#fff;
-  }
-  .sig-cell.dim{ opacity:.5; }
-  .sig-cell.pick{
-    color:var(--ink); background:var(--hl-soft); border-color:var(--hl-line);
-    transform:translateY(-1px); box-shadow:0 2px 6px rgba(122,91,0,.22);
-    position:relative;
-  }
-  .sig-cell.pick::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--hl); border-radius:2px 0 0 2px; }
-  .sig-foot{ display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px; color:var(--ink-3); }
-  .sig-foot svg{ color:var(--ink-2); }
-  .sig-out{ background:var(--ink); color:#fff; padding:3px 10px; border-radius:4px; }
+  /* ---------- 刊头 ---------- */
+  .masthead{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr); gap:44px; align-items:center; padding-top:32px; padding-bottom:26px; }
+  h1{ margin:0 0 12px; font-size:clamp(24px,2.95vw,31px); line-height:1.4; font-weight:600; letter-spacing:-.005em; }
+  h1 em{ font-style:normal; padding:0 2px; background:linear-gradient(var(--amber-soft),var(--amber-soft)) 0 88%/100% 38% no-repeat; }
+  .sub{ margin:0; max-width:44ch; font-size:13px; line-height:1.8; color:var(--ink-2); }
 
-  /* ========== 主体步骤 ========== */
-  main{ padding:36px 0 56px; display:flex; flex-direction:column; gap:20px; }
-  .card{
-    background:var(--card); border:1px solid var(--rule); border-radius:var(--radius);
-    box-shadow:var(--shadow); padding:24px 26px;
-  }
-  .step-head{ display:flex; align-items:baseline; gap:12px; margin-bottom:6px; }
-  .step-no{
-    font-family:var(--serif); font-weight:700; font-size:15px; color:#fff; background:var(--ink);
-    border-radius:6px; padding:2px 8px; letter-spacing:.05em;
-  }
-  .step-title{ font-family:var(--serif); font-weight:700; font-size:19px; margin:0; }
-  .step-desc{ color:var(--ink-2); margin:0 0 16px; font-size:14px; }
-  .step-body{ display:flex; flex-direction:column; gap:14px; }
+  .fig{ display:flex; align-items:center; gap:14px; justify-self:end; width:100%; max-width:392px; }
+  .fig-src{ flex:1 1 auto; display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .fig-file{ display:flex; flex-direction:column; gap:5px; padding:6px 7px; border:1px solid var(--line); border-radius:5px; background:var(--surface); }
+  .ff-name{ font-family:var(--mono); font-size:9px; line-height:1; color:var(--ink-3); letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ff-cells{ display:grid; grid-template-columns:repeat(6,1fr); gap:3px; }
+  .ff-cells i{ height:8px; border-radius:2px; background:var(--paper-2); }
+  .ff-cells i.hit{ background:var(--amber); }
+  .fig-arrow{ flex:none; color:var(--line-2); }
+  .fig-dst{ flex:none; width:66px; display:flex; flex-direction:column; gap:5px; }
+  .fig-dst .ff-name{ text-align:center; }
+  .ff-col{ display:flex; flex-direction:column; gap:3px; padding:5px; border:1px solid var(--line); border-radius:5px; background:var(--surface); }
+  .ff-col i{ height:8px; border-radius:2px; background:var(--amber-soft); border:1px solid var(--amber); }
+
+  /* ---------- 工作台 ---------- */
+  .bench{ display:grid; grid-template-columns:392px minmax(0,1fr); gap:18px; align-items:start; padding-bottom:52px; }
+  .rail{ display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .panel{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .panel-head{ display:flex; align-items:center; gap:9px; padding:11px 14px; border-bottom:1px solid var(--line); }
+  .p-no{ font-family:var(--mono); font-size:10.5px; line-height:1; color:var(--ink-3); border:1px solid var(--line-2); border-radius:3px; padding:3px 4px; letter-spacing:.05em; }
+  .p-title{ margin:0; font-size:13.5px; font-weight:600; letter-spacing:.01em; }
+  .p-hint{ margin-left:auto; font-size:11px; color:var(--ink-3); }
+  .panel-body{ padding:14px; }
 
   /* 上传区 */
-  .dropzone{
-    border:1.5px dashed var(--rule); border-radius:var(--radius); padding:30px 20px;
-    text-align:center; cursor:pointer; transition:border-color .15s, background-color .15s;
-    background:#fff;
-  }
-  .dropzone:hover, .dropzone.dragover{ border-color:var(--hl-line); background:var(--hl-soft); }
-  .dz-icon{ margin:0 auto 10px; color:var(--ink-2); }
-  .dz-main{ font-weight:500; }
-  .dz-sub{ font-size:13px; color:var(--ink-3); margin-top:4px; font-family:var(--mono); }
+  .dropzone{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:120px; padding:20px 16px; text-align:center; cursor:pointer; border:1px dashed var(--line-2); border-radius:6px; background:#FBFBF8; transition:border-color .15s, background-color .15s; }
+  .dropzone:hover, .dropzone.dragover{ border-color:var(--amber); background:#FEF9E9; }
+  .dropzone:focus-visible{ outline:2px solid var(--amber-deep); outline-offset:2px; }
+  .dz-icon{ margin-bottom:5px; color:var(--ink-2); }
+  .dropzone:hover .dz-icon, .dropzone.dragover .dz-icon{ color:var(--amber-deep); }
+  .dz-main{ font-size:13px; font-weight:500; }
+  .dz-sub{ font-family:var(--mono); font-size:11px; color:var(--ink-3); }
   input[type=file]{ position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
 
   /* 文件清单 */
-  .file-list{ display:flex; flex-direction:column; gap:8px; }
-  .file-row{
-    display:flex; align-items:center; gap:12px; padding:10px 12px;
-    border:1px solid var(--line); border-radius:8px; background:#fff;
-  }
-  .file-idx{
-    font-family:var(--mono); font-size:12px; color:var(--ink-3); width:22px; text-align:right; flex:none;
-  }
-  .file-name{ font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1 1 auto; }
-  .file-size{ font-family:var(--mono); font-size:12px; color:var(--ink-3); flex:none; }
-  .file-dot{ width:8px; height:8px; border-radius:50%; flex:none; background:var(--rule); }
+  .file-list{ display:flex; flex-direction:column; }
+  .file-list:not(:empty){ margin-top:10px; border-top:1px solid var(--line); }
+  .file-row{ display:grid; grid-template-columns:18px minmax(0,1fr) auto 8px 26px; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .file-row:last-child{ border-bottom:0; }
+  .file-idx{ font-family:var(--mono); font-size:10.5px; color:var(--ink-3); text-align:right; }
+  .file-name{ font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .file-size{ font-family:var(--mono); font-size:11px; color:var(--ink-3); }
+  .file-dot{ width:7px; height:7px; border-radius:50%; background:var(--line-2); }
   .file-dot.ok{ background:var(--ok); }
   .file-dot.bad{ background:var(--bad); }
-  .file-dot.wait{ background:var(--hl); }
-  .file-remove{
-    flex:none; display:flex; align-items:center; justify-content:center; width:26px; height:26px;
-    border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; color:var(--ink-3);
-  }
-  .file-remove:hover{ color:var(--bad); border-color:var(--bad); }
-  .order-note{ font-size:12px; color:var(--ink-3); font-family:var(--mono); margin-top:6px; }
+  .file-dot.wait{ background:var(--amber); }
+  .file-remove{ width:26px; height:26px; display:flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--ink-3); cursor:pointer; transition:background-color .12s, color .12s; }
+  .file-remove:hover{ background:var(--bad-soft); color:var(--bad); }
+  .order-note{ margin:10px 0 0; font-size:11px; color:var(--ink-3); }
 
-  /* 列名输入 */
-  .name-row{ display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
-  .field{ flex:1 1 320px; display:flex; flex-direction:column; gap:6px; }
-  .field label{ font-weight:500; font-size:14px; }
-  input#colName{
-    font-size:15px; padding:10px 12px; border:1.5px solid var(--rule); border-radius:8px;
-    font-family:var(--sans); color:var(--ink); background:#fff; outline:none; transition:border-color .15s;
-  }
-  input#colName:focus{ border-color:var(--ink); }
-  .toggle{
-    display:flex; align-items:center; gap:8px; padding-top:28px; cursor:pointer; user-select:none;
-  }
-  .toggle input{ width:16px; height:16px; accent-color:var(--ink); cursor:pointer; }
-  .hint{ font-size:12px; color:var(--ink-3); font-family:var(--mono); }
+  /* 输入 */
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size:12px; font-weight:600; color:var(--ink-2); }
+  input#colName{ height:40px; width:100%; padding:0 11px; font-family:var(--sans); font-size:13.5px; color:var(--ink); background:var(--surface); border:1px solid var(--line-2); border-radius:6px; outline:none; transition:border-color .15s, box-shadow .15s; }
+  input#colName::placeholder{ color:#9A9E95; }
+  input#colName:focus{ border-color:var(--amber-deep); box-shadow:0 0 0 3px rgba(235,185,43,.22); }
+  .hint{ font-size:11.5px; color:var(--ink-3); }
+  .toggle{ display:flex; align-items:center; gap:8px; margin-top:12px; font-size:12.5px; color:var(--ink-2); cursor:pointer; user-select:none; }
+  .toggle input{ width:15px; height:15px; margin:0; accent-color:var(--ink); cursor:pointer; }
 
-  /* 结果卡片 */
-  .results{ display:flex; flex-direction:column; gap:10px; }
-  .result{
-    border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:#fff;
-  }
-  .result-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .result-name{ font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60%; }
-  .chip{
-    font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; letter-spacing:.02em;
-  }
-  .chip.ok{ background:rgba(29,122,78,.12); color:var(--ok); }
-  .chip.missing{ background:rgba(192,69,44,.12); color:var(--bad); }
-  .chip.xls, .chip.error{ background:rgba(74,85,97,.12); color:var(--ink-2); }
-  .chip.wait{ background:var(--hl-soft); color:#7A5B00; }
-  .result-meta{ font-family:var(--mono); font-size:12px; color:var(--ink-3); margin-top:6px; display:flex; gap:14px; flex-wrap:wrap; }
-  .result-sample{ margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-  .sample-cell{
-    font-family:var(--mono); font-size:12px; padding:2px 8px; border:1px solid var(--line);
-    border-radius:4px; background:var(--hl-soft); color:var(--ink);
-  }
-  .sample-cell.dim{ background:#fff; color:var(--ink-3); }
-  .result-msg{ margin-top:8px; font-size:13px; color:var(--ink-2); }
-  .result-msg code{ font-family:var(--mono); font-size:12px; background:var(--paper); padding:1px 6px; border-radius:4px; }
-  .empty-state{ text-align:center; padding:26px 10px; color:var(--ink-3); font-size:14px; }
-
-  /* 预览表 */
-  .preview{ border:1px solid var(--line); border-radius:8px; overflow:auto; max-height:320px; background:#fff; }
-  .preview table{ border-collapse:collapse; width:100%; font-size:13px; }
-  .preview th, .preview td{
-    border:1px solid var(--line); padding:6px 12px; text-align:left; white-space:nowrap;
-    font-family:var(--mono);
-  }
-  .preview thead th{ background:var(--paper); font-family:var(--mono); font-weight:700; color:var(--ink-2); position:sticky; top:0; }
-  .preview thead th.pick{ background:var(--hl-soft); color:var(--ink); }
-  .preview tbody td.pick{ background:var(--hl-soft); }
-  .preview td.dim{ color:var(--ink-3); }
-
-  /* 汇总与生成 */
-  .action-bar{ display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:6px 0; }
-  .summary{ font-size:14px; color:var(--ink-2); flex:1 1 260px; }
-  .summary strong{ color:var(--ink); }
+  /* 生成 */
+  .action{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px; }
+  .summary{ margin:0 0 12px; font-size:12.5px; line-height:1.75; color:var(--ink-2); }
+  .summary strong{ color:var(--ink); font-weight:600; }
   .summary .skip{ color:var(--bad); }
-  .btn{
-    display:inline-flex; align-items:center; gap:9px; padding:12px 22px; border-radius:9px;
-    font-family:var(--sans); font-size:15px; font-weight:700; border:none; cursor:pointer;
-    background:var(--ink); color:#fff; transition:transform .12s, box-shadow .12s;
-    box-shadow:0 1px 0 rgba(255,255,255,.12) inset, 0 4px 12px rgba(27,35,46,.18);
-  }
-  .btn:hover{ transform:translateY(-1px); }
-  .btn:disabled{ opacity:.45; cursor:not-allowed; transform:none; }
+  .btn{ width:100%; height:46px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 18px; border:0; border-radius:6px; background:var(--ink); color:#fff; font-family:var(--sans); font-size:13.5px; font-weight:600; cursor:pointer; transition:transform .12s, background-color .12s, box-shadow .12s; box-shadow:0 1px 0 rgba(255,255,255,.16) inset; }
+  .btn:hover:not(:disabled){ background:#000; transform:translateY(-1px); box-shadow:0 1px 0 rgba(255,255,255,.16) inset, 0 6px 16px rgba(22,24,20,.18); }
+  .btn:active:not(:disabled){ transform:none; box-shadow:none; }
+  .btn:disabled{ background:var(--paper-2); color:var(--ink-3); cursor:not-allowed; box-shadow:none; }
+  .btn:focus-visible{ outline:2px solid var(--amber-deep); outline-offset:2px; }
   .btn svg{ flex:none; }
 
-  footer{ border-top:1px solid var(--rule); padding:20px 0 34px; }
-  footer .wrap{ display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--ink-3); font-family:var(--mono); }
+  /* ---------- 结果 ---------- */
+  .stage .panel-body{ min-height:260px; }
+  .results{ display:flex; flex-direction:column; }
+  .result{ padding:13px 0; border-bottom:1px solid var(--line); }
+  .result:first-child{ padding-top:0; }
+  .result:last-child{ border-bottom:0; padding-bottom:0; }
+  .result-head{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  .result-name{ font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:62%; }
+  .chip{ font-size:10.5px; font-weight:600; padding:1.5px 7px; border-radius:3px; letter-spacing:.01em; border:1px solid transparent; white-space:nowrap; }
+  .chip.ok{ background:var(--ok-soft); color:var(--ok); border-color:#CFE2D7; }
+  .chip.missing{ background:var(--bad-soft); color:var(--bad); border-color:#F0D4CC; }
+  .chip.xls, .chip.error{ background:#F1F1EC; color:var(--ink-2); border-color:var(--line); }
+  .chip.wait{ background:var(--amber-soft); color:var(--amber-deep); border-color:#F0DDA4; }
+  .result-meta{ margin-top:5px; display:flex; flex-wrap:wrap; gap:4px 14px; font-family:var(--mono); font-size:11px; color:var(--ink-3); }
+  .result-sample{ margin-top:8px; display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+  .sample-cell{ font-family:var(--mono); font-size:11px; line-height:1.5; padding:1px 7px; border:1px solid var(--line); border-radius:3px; background:#FAFAF6; color:var(--ink-2); }
+  .sample-cell.dim{ color:var(--ink-3); border-style:dashed; background:transparent; }
+  .result-msg{ margin-top:7px; font-size:12px; line-height:1.7; color:var(--ink-2); }
+  .result-msg code{ font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:3px; background:var(--paper); border:1px solid var(--line); }
+  .empty-state{ max-width:34ch; margin:0 auto; padding:48px 12px; text-align:center; font-size:12.5px; line-height:1.9; color:var(--ink-3); }
 
-  @media (max-width:720px){
-    .hero-inner{ grid-template-columns:1fr; }
-    .sig{ max-width:340px; }
+  .preview{ margin-top:14px; max-height:300px; overflow:auto; border:1px solid var(--line); border-radius:6px; background:var(--surface); }
+  .preview table{ width:100%; border-collapse:separate; border-spacing:0; font-family:var(--mono); font-size:11.5px; }
+  .preview th, .preview td{ padding:6px 10px; text-align:left; white-space:nowrap; border-bottom:1px solid var(--line); border-right:1px solid var(--line); }
+  .preview th:last-child, .preview td:last-child{ border-right:0; }
+  .preview thead th{ position:sticky; top:0; z-index:1; background:#F7F7F2; font-weight:600; color:var(--ink-2); }
+  .preview thead th.pick{ background:var(--amber-soft); color:var(--amber-deep); }
+  .preview td.pick{ background:#FDF8E7; }
+  .preview td.dim{ color:var(--ink-3); }
+  .preview tbody tr:last-child td{ border-bottom:0; }
+
+  footer{ border-top:1px solid var(--line); }
+  footer .shell{ display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; padding-top:18px; padding-bottom:26px; font-size:11px; color:var(--ink-3); }
+  footer .mono{ font-family:var(--mono); }
+
+  @media (max-width:980px){
+    .masthead{ grid-template-columns:1fr; gap:26px; padding-top:30px; }
+    .fig{ justify-self:start; max-width:420px; }
+    .bench{ grid-template-columns:1fr; }
+    .stage .panel-body{ min-height:0; }
+  }
+  @media (max-width:600px){
+    .shell{ padding-left:16px; padding-right:16px; }
+    .topbar-inner{ height:50px; }
+    .topbar-meta .meta-sep, .topbar-meta .meta-text{ display:none; }
+    h1{ font-size:25px; }
+    .masthead{ padding-top:24px; padding-bottom:22px; }
+    .fig{ display:none; }
+    .panel-body{ padding:14px; }
     .result-name{ max-width:100%; }
   }
   @media (prefers-reduced-motion: reduce){
-    *{ animation:none !important; transition:none !important; }
-    html{ scroll-behavior:auto; }
+    *,*::before,*::after{ animation:none !important; transition:none !important; }
   }
-  .fade-in{ animation:fadeIn .4s ease both; }
-  @keyframes fadeIn{ from{ opacity:0; transform:translateY(6px);} to{ opacity:1; transform:none;} }
+  @keyframes rise{ from{ opacity:0; transform:translateY(7px); } to{ opacity:1; transform:none; } }
+  .lede{ animation:rise .5s cubic-bezier(.2,.7,.3,1) both; }
+  .fig{ animation:rise .5s .08s cubic-bezier(.2,.7,.3,1) both; }
+  .bench{ animation:rise .45s .12s cubic-bezier(.2,.7,.3,1) both; }
 </style>
 </head>
 <body>
 
-<header class="hero">
-  <div class="wrap hero-inner">
-    <div class="fade-in">
-      <p class="eyebrow">Excel 工具 · 本地处理</p>
-      <h1>把多张表里的<span class="accent">同一列</span><br>按顺序合进一个新 Excel</h1>
-      <p class="hero-sub">上传一组表格文件，填入想提取的列名（以表格第一行为准）。工具会在每张表中定位这一列，再按上传顺序把各文件的该列数据复制到新生成的 Excel 文件中。</p>
-      <p class="hero-note">支持 .xlsx 与 .csv · 文件不出本机，不上传服务器</p>
+<a class="skip" href="#workbench">跳到操作区</a>
+
+<header class="topbar">
+  <div class="shell topbar-inner">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="19" height="19" rx="3.5" fill="none" stroke="#C9CBC1"/>
+        <g fill="#161814" opacity=".18">
+          <rect x="4" y="4" width="3.6" height="3.6" rx=".8"/><rect x="14.4" y="4" width="3.6" height="3.6" rx=".8"/>
+          <rect x="4" y="9.2" width="3.6" height="3.6" rx=".8"/><rect x="14.4" y="9.2" width="3.6" height="3.6" rx=".8"/>
+          <rect x="4" y="14.4" width="3.6" height="3.6" rx=".8"/><rect x="14.4" y="14.4" width="3.6" height="3.6" rx=".8"/>
+        </g>
+        <g fill="#EBB92B">
+          <rect x="9.2" y="4" width="3.6" height="3.6" rx=".8"/><rect x="9.2" y="9.2" width="3.6" height="3.6" rx=".8"/><rect x="9.2" y="14.4" width="3.6" height="3.6" rx=".8"/>
+        </g>
+      </svg>
+      <span class="brand-name">Excel 列提取工具</span>
+      <span class="brand-ver">1.0.0</span>
     </div>
-    <div class="sig" aria-hidden="true">
-      <span class="sig-tag">目标列</span>
-      <div class="sig-table">
-        <div class="sig-row" style="display:contents">
-          <span class="sig-cell dim">0x1F</span><span class="sig-cell pick">正常</span><span class="sig-cell dim">23.4</span>
-        </div>
-        <div class="sig-row" style="display:contents">
-          <span class="sig-cell dim">0x2A</span><span class="sig-cell pick">异常</span><span class="sig-cell dim">25.1</span>
-        </div>
-        <div class="sig-row" style="display:contents">
-          <span class="sig-cell dim">0x33</span><span class="sig-cell pick">正常</span><span class="sig-cell dim">22.8</span>
-        </div>
-      </div>
-      <div class="sig-foot">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
-        <span class="sig-out">新 Excel</span>
-      </div>
+    <div class="topbar-meta">
+      <span class="live">本地运行</span>
+      <span class="meta-sep"></span>
+      <span class="meta-text">支持 .xlsx / .csv</span>
     </div>
   </div>
 </header>
 
-<main class="wrap">
-
-  <!-- ===== 步骤 1：上传文件 ===== -->
-  <section class="card fade-in" id="step-upload">
-    <div class="step-head">
-      <span class="step-no">01</span>
-      <h2 class="step-title">上传表格文件</h2>
+<section class="shell masthead">
+  <div class="lede">
+    <h1>把多张表里的<em>同一列</em>，<br>按顺序拼成一张新表。</h1>
+    <p class="sub">填一个列名，工具会在每张表里定位它，再按上传顺序把这一列纵向拼接。几千列宽的采集数据也能直接处理。</p>
+  </div>
+  <div class="fig" aria-hidden="true">
+    <div class="fig-src">
+      <div class="fig-file"><span class="ff-name">batch_01.csv</span><span class="ff-cells"><i></i><i></i><i></i><i class="hit"></i><i></i><i></i></span></div>
+      <div class="fig-file"><span class="ff-name">batch_02.csv</span><span class="ff-cells"><i></i><i></i><i></i><i class="hit"></i><i></i><i></i></span></div>
+      <div class="fig-file"><span class="ff-name">batch_03.csv</span><span class="ff-cells"><i></i><i></i><i></i><i class="hit"></i><i></i><i></i></span></div>
     </div>
-    <p class="step-desc">可一次选择多个文件，支持 .xlsx 与 .csv（旧版 .xls 请先另存为 .xlsx）。</p>
-    <div class="step-body">
-      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="选择或拖入表格文件">
-        <svg class="dz-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-        <div class="dz-main">点击选择文件，或把文件拖到这里</div>
-        <div class="dz-sub">.xlsx · .csv（可多选）</div>
+    <svg class="fig-arrow" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h13"/><path d="M13 7l5 5-5 5"/></svg>
+    <div class="fig-dst">
+      <span class="ff-name">汇总</span>
+      <div class="ff-col"><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</section>
+
+<main class="shell bench" id="workbench">
+  <div class="rail">
+    <section class="panel">
+      <div class="panel-head">
+        <span class="p-no">01</span>
+        <h2 class="p-title">源文件</h2>
+        <span class="p-hint">可多选</span>
       </div>
-      <input type="file" id="fileInput" accept=".xlsx,.csv,.xls,.txt" multiple>
-      <div class="file-list" id="fileList"></div>
-      <p class="order-note" id="orderNote" style="display:none">合并顺序与列表顺序一致（即上传顺序）。可移除不需要的文件。</p>
-    </div>
-  </section>
+      <div class="panel-body">
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="选择或拖入表格文件">
+          <svg class="dz-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg>
+          <div class="dz-main">点击选择，或把文件拖进来</div>
+          <div class="dz-sub">.xlsx / .csv · 按上传顺序合并</div>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.csv,.xls,.txt" multiple>
+        <div class="file-list" id="fileList"></div>
+        <p class="order-note" id="orderNote" style="display:none">合并顺序与列表一致，可随时移除文件。</p>
+      </div>
+    </section>
 
-  <!-- ===== 步骤 2：填写列名 ===== -->
-  <section class="card fade-in" id="step-name">
-    <div class="step-head">
-      <span class="step-no">02</span>
-      <h2 class="step-title">填写要提取的列名</h2>
-    </div>
-    <p class="step-desc">输入目标列在第一行的名称，按上传顺序从每张表中提取该列。</p>
-    <div class="step-body">
-      <div class="name-row">
+    <section class="panel">
+      <div class="panel-head">
+        <span class="p-no">02</span>
+        <h2 class="p-title">目标列</h2>
+        <span class="p-hint">第一行表头</span>
+      </div>
+      <div class="panel-body">
         <div class="field">
-          <label for="colName">列名（第一行表头）</label>
+          <label for="colName">列名</label>
           <input id="colName" type="text" placeholder="例如：左驾控制台-CAN1通讯状态" autocomplete="off">
-          <span class="hint">逐字匹配（忽略首尾空格）；如示例列名可直接复制粘贴。</span>
+          <span class="hint">逐字匹配，忽略首尾空格。</span>
         </div>
         <label class="toggle">
           <input type="checkbox" id="fuzzyToggle">
-          <span>模糊匹配（列名包含输入内容即可）</span>
+          <span>模糊匹配（包含即可）</span>
         </label>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- ===== 步骤 3：检查与预览 ===== -->
-  <section class="card fade-in" id="step-preview">
-    <div class="step-head">
-      <span class="step-no">03</span>
-      <h2 class="step-title">检查解析结果</h2>
+    <section class="action" id="actionBar">
+      <p class="summary" id="summary">上传文件并填写列名后，这里会显示提取范围。</p>
+      <button class="btn" id="genBtn" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        生成 Excel 并下载
+      </button>
+    </section>
+  </div>
+
+  <section class="panel stage">
+    <div class="panel-head">
+      <span class="p-no">03</span>
+      <h2 class="p-title">检查结果</h2>
+      <span class="p-hint">逐张校验</span>
     </div>
-    <p class="step-desc">确认每张表都定位到了目标列，再生成新的 Excel 文件。</p>
-    <div class="step-body">
-      <div class="results" id="results"></div>
+    <div class="panel-body">
+      <div class="results" id="results"><div class="empty-state">还没有文件。完成上一步上传后，这里会逐张显示解析结果。</div></div>
       <div class="preview" id="preview" style="display:none"></div>
     </div>
-  </section>
-
-  <!-- ===== 生成 ===== -->
-  <section class="action-bar fade-in" id="actionBar">
-    <p class="summary" id="summary">上传文件并填写列名后，这里会显示提取范围。</p>
-    <button class="btn" id="genBtn" disabled>
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-      生成 Excel 并下载
-    </button>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    <span>Excel 列提取工具</span>
-    <span>所有解析与生成均在浏览器本地完成，文件不会上传</span>
+  <div class="shell">
+    <span>Excel 列提取工具 · 单文件离线应用</span>
+    <span class="mono">所有解析均在本地完成，文件不会上传</span>
   </div>
 </footer>
 
