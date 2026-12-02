@@ -6,6 +6,13 @@
 `左驾控制台-CAN1通讯状态` 这一列全部抽出来、按顺序拼成一张汇总表。手动做这件事既慢又容易错位，
 于是做成一个可复用的桌面工具。
 
+## 下载
+
+Windows x64 便携版（v1.0.0）：
+[ExcelColumnExtractor-win32-x64-v1.0.0.zip](https://github.com/yinsiyuan83/excel-column-extractor/releases/download/v1.0.0/ExcelColumnExtractor-win32-x64-v1.0.0.zip)
+
+解压后双击 `ExcelColumnExtractor.exe` 运行，无需安装。请保留整个文件夹，Electron 运行时在里面。
+
 ## 功能
 
 - **批量上传**：一次选择或拖入多个文件，支持 `.xlsx` 与 `.csv`；按上传顺序合并，可随时移除某个文件
