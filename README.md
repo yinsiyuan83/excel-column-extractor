@@ -8,20 +8,18 @@
 
 ## 下载
 
-Windows x64 便携版（v1.0.1）：
-[ExcelColumnExtractor-win32-x64-v1.0.1.zip](https://github.com/yinsiyuan83/excel-column-extractor/releases/download/v1.0.1/ExcelColumnExtractor-win32-x64-v1.0.1.zip)
-
-SHA-256：`e2452865a598aba99c5bb8243afb18c1074c309d553f6ac7714a1afc6d796dd4`
+Windows x64 便携版（v1.0.0）：
+[ExcelColumnExtractor-win32-x64-v1.0.0.zip](https://github.com/yinsiyuan83/excel-column-extractor/releases/download/v1.0.0/ExcelColumnExtractor-win32-x64-v1.0.0.zip)
 
 解压后双击 `ExcelColumnExtractor.exe` 运行，无需安装。请保留整个文件夹，Electron 运行时在里面。
 
-v1.0.1 修了 XLSX 解析/导出的几处正确性问题（列名超过 Z、Excel 相对路径、公式取值、数字被写成文本），
-并让表头识别跳过开头的空行。旧版本导出的表格在源文件超过 26 个时可能无法打开，建议升级。
+网页版（单个 HTML，浏览器打开即用，约 15 KB）：
+[ExcelColumnExtractor-web-v1.0.0.zip](https://github.com/yinsiyuan83/excel-column-extractor/releases/download/v1.0.0/ExcelColumnExtractor-web-v1.0.0.zip)
 
 ## 功能
 
 - **批量上传**：一次选择或拖入多个文件，支持 `.xlsx` 与 `.csv`；按上传顺序合并，可随时移除某个文件
-- **按列名定位**：输入表头名称即可，支持逐字精确匹配与「包含即可」的模糊匹配；表头不必在第 1 行，开头的空行会自动跳过
+- **按列名定位**：输入第一行表头名称即可，支持逐字精确匹配与「包含即可」的模糊匹配
 - **逐张校验**：每个文件都会显示是否命中、命中所在的工作表、列位置、数据行数与前几行样例；
   未命中的文件会列出它自身的表头供核对
 - **一键导出**：生成的新 Excel 含两张工作表
