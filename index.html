@@ -479,13 +479,23 @@ globalThis.Extractor = (function () {
         rowsArr.push({ r: rn, cells: cells });
       });
       rowsArr.sort(function (a, b){ return a.r - b.r; });
+      /* 表头不一定是第一行：跳过开头的空行（含只有样式、没有值的行），
+         取第一行"至少有一个非空单元格"的作为表头，它之前的内容整体丢弃。 */
+      var headerIdx = -1;
+      for (var hi = 0; hi < rowsArr.length; hi++) {
+        var hc = rowsArr[hi].cells;
+        for (var hk in hc) {
+          if (String(hc[hk] === undefined ? "" : hc[hk]).trim() !== "") { headerIdx = hi; break; }
+        }
+        if (headerIdx >= 0) break;
+      }
       var headers = [];
-      if (rowsArr.length) {
-        var first = rowsArr[0].cells;
+      if (headerIdx >= 0) {
+        var first = rowsArr[headerIdx].cells;
         Object.keys(first).forEach(function (k){ headers[+k] = first[k]; });
         for (var h = 0; h < headers.length; h++) if (headers[h] === undefined) headers[h] = "";
       }
-      out.sheets.push({ name: meta.name, headers: headers, rows: rowsArr });
+      out.sheets.push({ name: meta.name, headers: headers, rows: headerIdx < 0 ? [] : rowsArr.slice(headerIdx) });
     }
     return out;
   }
@@ -519,8 +529,16 @@ globalThis.Extractor = (function () {
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
     var records = parseCsvText(text);
     if (!records.length) return { headers: [], rows: [] };
-    var headers = records[0];
-    return { headers: headers, rows: records.slice(1) };
+    /* 同 XLSX：跳过开头的空记录，第一条有内容的才是表头 */
+    var hi = 0;
+    while (hi < records.length) {
+      var any = false;
+      for (var j = 0; j < records[hi].length; j++) { if (String(records[hi][j]).trim() !== "") { any = true; break; } }
+      if (any) break;
+      hi++;
+    }
+    if (hi >= records.length) return { headers: [], rows: [] };
+    return { headers: records[hi], rows: records.slice(hi + 1) };
   }
 
   /* ---------- ZIP 写出（stored 存储，无需压缩） ---------- */
