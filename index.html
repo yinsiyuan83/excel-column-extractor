@@ -368,6 +368,15 @@ globalThis.Extractor = (function () {
     })(node);
     return out;
   }
+  /* 单元格取值：优先取 <v>（值），inlineStr 取 <is>。
+     不再用 elText(cEl) 整格拼接——那会把公式体 <f> 也拼进来，
+     例如 <c><f>B2*2</f><v>25</v></c> 会读成 "B2*225"。 */
+  function cellText(cEl){
+    var t = cEl.attrs.t || "n";
+    if (t === "inlineStr") { var is = findEls(cEl, "is"); return is.length ? elText(is[0]) : ""; }
+    var vs = findEls(cEl, "v");
+    return vs.length ? elText(vs[0]) : "";
+  }
   function findEls(root, name){
     var out = [];
     (function walk(n){
@@ -424,6 +433,17 @@ globalThis.Extractor = (function () {
     for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
     return n - 1;
   }
+  /* 列序号 -> 列名，支持 AA / ZZ / AAA，不是只有 A-Z */
+  function colName(i){
+    var s = "", n = i + 1;
+    while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  /* 只把"看起来就是数字"的文本写成数值：保留前导零（007）与超长数字（精度会丢） */
+  function isNumericText(s){
+    if (typeof s !== "string" || s.length > 15) return false;
+    return /^-?(0|[1-9]\d*)(\.\d+)?$/.test(s);
+  }
   async function parseXlsx(bytes){
     var files = readZip(bytes);
     var shared = [];
@@ -440,8 +460,9 @@ globalThis.Extractor = (function () {
     var out = { sheets: [] };
     for (var i = 0; i < sheetsMeta.length; i++) {
       var meta = sheetsMeta[i];
-      var target = relMap[meta.rid] || "";
-      var wsFile = files.get(target) || files.get(target.replace(/^\/+/, ""));
+      /* Excel 自己写的是相对路径（worksheets/sheet1.xml），部分库写绝对路径（/xl/...），两种都要认 */
+      var target = (relMap[meta.rid] || "").replace(/^\/+/, "");
+      var wsFile = files.get(target) || files.get("xl/" + target);
       if (!wsFile) continue;
       var wsRoot = xmlParse(utf8(await wsFile));
       var rowsArr = [];
@@ -450,7 +471,7 @@ globalThis.Extractor = (function () {
         findEls(rowEl, "c").forEach(function (cEl){
           var ci = colFromRef(cEl.attrs.r || "A1");
           var t = cEl.attrs.t || "n";
-          var v = elText(cEl);
+          var v = cellText(cEl);
           if (t === "s") { var idx = parseInt(v, 10); v = (idx >= 0 && idx < shared.length) ? shared[idx] : ""; }
           cells[ci] = v;
         });
@@ -568,8 +589,11 @@ globalThis.Extractor = (function () {
         var cellsXml = [];
         rowArr.forEach(function (val, ci){
           if (val === "" || val === undefined || val === null) return;
-          var ref = String.fromCharCode(65 + ci) + (ri + 1);
-          cellsXml.push('<c r="' + ref + '" t="s"><v>' + sstIndex(String(val)) + "</v></c>");
+          var ref = colName(ci) + (ri + 1);
+          var s = String(val);
+          /* 纯数字写成数值单元格；否则 Excel 里整列是文本，不能求和，排序按字典序 */
+          if (isNumericText(s)) cellsXml.push('<c r="' + ref + '"><v>' + s + "</v></c>");
+          else cellsXml.push('<c r="' + ref + '" t="s"><v>' + sstIndex(s) + "</v></c>");
         });
         rowsXml.push("<row r=\"" + (ri + 1) + "\">" + cellsXml.join("") + "</row>");
       });
@@ -599,7 +623,7 @@ globalThis.Extractor = (function () {
     return makeZip(entries);
   }
 
-  return { parseXlsx: parseXlsx, parseCsv: parseCsv, buildXlsx: buildXlsx, readZip: readZip, inflateRaw: inflateRaw, xmlParse: xmlParse, elText: elText, findEls: findEls, colFromRef: colFromRef };
+  return { parseXlsx: parseXlsx, parseCsv: parseCsv, buildXlsx: buildXlsx, readZip: readZip, inflateRaw: inflateRaw, xmlParse: xmlParse, elText: elText, findEls: findEls, colFromRef: colFromRef, colName: colName };
 })();
 
 /* ============================================================
@@ -616,7 +640,7 @@ function fmtSize(bytes){
 }
 function fmtNum(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 function fileKey(f){ return f.name + "|" + f.size + "|" + f.lastModified; }
-function colLetter(i){ return String.fromCharCode(65 + i); }
+function colLetter(i){ return Extractor.colName(i); }
 
 /* ---------- 文件选择 / 移除 ---------- */
 var input = $("fileInput"), dz = $("dropzone");
